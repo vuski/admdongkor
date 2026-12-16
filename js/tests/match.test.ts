@@ -109,6 +109,29 @@ describe("matchAdm()", () => {
     expect(r.emd.length).toBe(0);
   });
 
+  // minWeight 는 쌍별 weight 가 아니라 합산 weight 에 적용돼야 한다.
+  // 2025-04-01 전주 덕진구 금암동(5211357500)은 2025-01-01 금암1동·금암2동이
+  // 합쳐진 동이라, shape 쌍마다의 weight 는 작아도 합산하면 1.0 이다.
+  it("minWeight applies to summed weight (덕진구 금암동)", async () => {
+    const opts = {
+      base: "20250101",
+      region: "52113",
+      target: "20250401",
+      baseUrl,
+      fetch: localFetch,
+    };
+    const all = await matchAdm(opts);
+    const geumam = all.emd.filter((e) => e.emdcd === "5211357500");
+    expect(geumam.length).toBe(1);
+    expect(geumam[0]!.weight).toBeGreaterThan(0.99);
+
+    for (const mw of [0.5, 0.6, 0.9]) {
+      const r = await matchAdm({ ...opts, minWeight: mw });
+      expect(r.emd).toEqual(all.emd.filter((e) => e.weight >= mw));
+      expect(r.emd.some((e) => e.emdcd === "5211357500")).toBe(true);
+    }
+  });
+
   it("rejects invalid region length", async () => {
     await expect(
       matchAdm({
