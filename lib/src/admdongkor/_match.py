@@ -151,9 +151,10 @@ def match_adm(
     base_shapes = set(base_rows.shape_id.tolist())
 
     # 2. shape_pairs 로 연결된 다른 shape 들
+    # min_weight 는 여기서 쌍별 weight 로 거르지 않는다. 한 target emd 가
+    # 여러 base shape 에 나뉘어 걸치면 쌍별 weight 는 작아도 합산하면 1.0 이
+    # 될 수 있으므로, 합산·clamp 뒤에만 거른다 (아래 4단계).
     related = _related_shapes(sp, base_shapes)
-    if min_weight > 0:
-        related = related[related.weight >= min_weight]
 
     # 3. 각 target 시점에 대해 매칭 결과 수집
     results: list[pd.DataFrame] = []
@@ -189,6 +190,7 @@ def match_adm(
     })
     # 부동소수·겹침으로 1.0 초과 가능 → clamp
     out["weight"] = out["weight"].clip(upper=1.0)
+    # min_weight 는 합산·clamp 뒤에만 거른다.
     if min_weight > 0:
         out = out[out.weight >= min_weight]
 

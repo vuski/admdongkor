@@ -136,6 +136,28 @@ def test_min_weight_filter():
         assert (r_strict.weight >= 0.5).all()
 
 
+def test_min_weight_keeps_target_split_across_base_emds():
+    """min_weight 는 쌍별 weight 가 아니라 합산 weight 에 적용돼야 한다.
+
+    2025-04-01 전주 덕진구 금암동(5211357500)은 2025-01-01 금암1동·금암2동이
+    합쳐진 동이라, shape 쌍마다의 weight 는 작아도 합산하면 덕진구 안에 통째로
+    들어간다 (weight 1.0). min_weight 를 줘도 빠지면 안 된다.
+    """
+    kwargs = dict(base="20250101", region="52113", target="20250401")
+    r_all = adk.match_adm(**kwargs)
+    geumam = r_all[r_all.emdcd == "5211357500"]
+    assert len(geumam) == 1
+    assert geumam.weight.iloc[0] > 0.99
+
+    for mw in (0.5, 0.6, 0.9):
+        r = adk.match_adm(**kwargs, min_weight=mw)
+        expected = r_all[r_all.weight >= mw].reset_index(drop=True)
+        pd.testing.assert_frame_equal(
+            pd.DataFrame(r).reset_index(drop=True), pd.DataFrame(expected),
+        )
+        assert "5211357500" in r.emdcd.tolist()
+
+
 # ──────── 유효성 ────────
 
 def test_bad_base_raises():

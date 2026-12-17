@@ -135,8 +135,10 @@ export async function matchAdm(opts: MatchOptions): Promise<MatchResult> {
   // base shape 가 A 측이면 w_backward 사용 (base ∩ other) / area(other)
   // base shape 가 B 측이면 w_forward 사용
   const relatedWeight = new Map<bigint, number>();
+  // minWeight 는 여기서 쌍별 weight 로 거르지 않는다. 한 target emd 가 여러
+  // base shape 에 나뉘어 걸치면 쌍별 weight 는 작아도 합산하면 1 이 될 수
+  // 있으므로, 합산·clamp 뒤에만 거른다 (아래 accum 루프).
   const addRelated = (other: bigint, w: number) => {
-    if (w < minWeight) return;
     relatedWeight.set(other, (relatedWeight.get(other) ?? 0) + w);
   };
   for (const p of sp) {
@@ -171,6 +173,7 @@ export async function matchAdm(opts: MatchOptions): Promise<MatchResult> {
     }
     for (const { row, weight } of accum.values()) {
       const clamped = clamp01(weight);
+      // minWeight 는 합산·clamp 뒤에만 거른다.
       if (clamped < minWeight) continue;
       emdOut.push({
         version_key: row.version_key,
